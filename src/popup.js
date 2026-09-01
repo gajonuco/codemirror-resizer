@@ -1,6 +1,6 @@
 /**
  * Popup Controller
- * Gerencia a interface do popup da extensão
+ * Gerencia a interface do popup da extensão CodeMirror Resizer
  */
 
 class PopupController {
@@ -18,10 +18,7 @@ class PopupController {
     }
 
     async init() {
-        // Carrega o estado atual
         await this.loadCurrentState();
-        
-        // Adiciona event listeners
         this.attachEventListeners();
     }
 
@@ -29,8 +26,7 @@ class PopupController {
         try {
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
             
-            // Verifica se a URL permite content scripts
-            if (tab.url && (tab.url.startsWith('chrome://') || 
+            if (tab && tab.url && (tab.url.startsWith('chrome://') || 
                            tab.url.startsWith('about:') || 
                            tab.url.startsWith('edge://') ||
                            tab.url.startsWith('chrome-extension://'))) {
@@ -41,7 +37,6 @@ class PopupController {
             
             chrome.tabs.sendMessage(tab.id, { action: 'getState' }, (response) => {
                 if (chrome.runtime.lastError) {
-                    console.log('Content script não disponível, carregando do storage');
                     this.loadFromStorage();
                     this.updateStatus('Recarregue a página', 'inactive');
                     return;
@@ -84,7 +79,6 @@ class PopupController {
     }
 
     attachEventListeners() {
-        // Toggle de ativação
         this.toggleEnabled.addEventListener('change', async (e) => {
             const enabled = e.target.checked;
             await this.sendMessage('toggleEnabled', { enabled });
@@ -94,7 +88,6 @@ class PopupController {
             );
         });
 
-        // Botão de diminuir fonte
         this.decreaseFont.addEventListener('click', async () => {
             if (this.currentFontSize > this.minFontSize) {
                 this.currentFontSize--;
@@ -103,7 +96,6 @@ class PopupController {
             }
         });
 
-        // Botão de aumentar fonte
         this.increaseFont.addEventListener('click', async () => {
             if (this.currentFontSize < this.maxFontSize) {
                 this.currentFontSize++;
@@ -117,19 +109,16 @@ class PopupController {
         try {
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
             
-            // Verifica se a URL permite content scripts
-            if (tab.url && (tab.url.startsWith('chrome://') || 
+            if (tab && tab.url && (tab.url.startsWith('chrome://') || 
                            tab.url.startsWith('about:') || 
                            tab.url.startsWith('edge://') ||
                            tab.url.startsWith('chrome-extension://'))) {
-                // Salva no storage mesmo sem content script ativo
                 await this.saveToStorage(data);
                 return;
             }
             
             chrome.tabs.sendMessage(tab.id, { action, ...data }, async (response) => {
                 if (chrome.runtime.lastError) {
-                    console.log('Content script não respondeu, salvando no storage');
                     await this.saveToStorage(data);
                     return;
                 }
@@ -163,7 +152,6 @@ class PopupController {
     }
 }
 
-// Inicializa o controller quando o DOM estiver pronto
 document.addEventListener('DOMContentLoaded', () => {
     new PopupController();
 });

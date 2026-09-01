@@ -42,6 +42,7 @@
             padding: 16px;
             margin-bottom: 15px;
             border: 1px solid rgba(255, 255, 255, 0.2);
+            animation: fadeIn 0.3s ease-out;
         }
 
         .control-label {
@@ -126,10 +127,6 @@
             transform: scale(1.05);
         }
 
-        .font-control button:active {
-            transform: scale(0.95);
-        }
-
         .font-control button:disabled {
             opacity: 0.3;
             cursor: not-allowed;
@@ -140,11 +137,6 @@
             text-align: center;
             font-size: 18px;
             font-weight: 600;
-        }
-
-        .font-control span {
-            font-size: 13px;
-            opacity: 0.9;
         }
 
         .status {
@@ -182,6 +174,7 @@
         .footer-link {
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 5px;
             color: #fff;
             text-decoration: none;
@@ -198,7 +191,6 @@
             fill: currentColor;
         }
 
-        /* Animação de entrada */
         @keyframes fadeIn {
             from {
                 opacity: 0;
@@ -208,18 +200,6 @@
                 opacity: 1;
                 transform: translateY(0);
             }
-        }
-
-        .control-group {
-            animation: fadeIn 0.3s ease-out;
-        }
-
-        .control-group:nth-child(2) {
-            animation-delay: 0.1s;
-        }
-
-        .control-group:nth-child(3) {
-            animation-delay: 0.2s;
         }
     </style>
 </head>

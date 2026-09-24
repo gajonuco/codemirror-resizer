@@ -264,19 +264,24 @@ function showToast(message, isSuccess = true) {
   setTimeout(() => toast.remove(), 3500);
 }
 
+// Textos da tela em PT / ES / EN (a plataforma muda o idioma conforme a instância)
+const ORIGIN_PLACEHOLDERS = ['origem', 'origen', 'origin'];
+const SAVE_TO_PLACEHOLDERS = ['salvar', 'guardar', 'save'];
+const MAPPED_RESPONSES_TITLES = ['respostas mapeadas', 'respuestas mapeadas', 'mapped responses'];
+
 function getMappingRowInputs() {
   const allInputs = Array.from(document.querySelectorAll('input'));
 
   const originInputs = allInputs.filter(i => {
     const placeholder = (i.placeholder || '').toLowerCase();
     const name = (i.name || '').toLowerCase();
-    return placeholder.includes('origem') || name.includes('origin');
+    return ORIGIN_PLACEHOLDERS.some(t => placeholder.includes(t)) || name.includes('origin');
   });
 
   const saveToInputs = allInputs.filter(i => {
     const placeholder = (i.placeholder || '').toLowerCase();
     const name = (i.name || '').toLowerCase();
-    return placeholder.includes('salvar') || name.includes('saveto');
+    return SAVE_TO_PLACEHOLDERS.some(t => placeholder.includes(t)) || name.includes('saveto');
   });
 
   const rowPairs = [];
@@ -523,7 +528,11 @@ function injectMappingToolbar() {
 
   let targetContainer = null;
   const allDivs = Array.from(document.querySelectorAll('div, span, header, h3, h2, h4'));
-  const headerTitleEl = allDivs.find(el => el.children.length === 0 && el.textContent.trim().includes('Respostas mapeadas'));
+  const headerTitleEl = allDivs.find(el => {
+    if (el.children.length !== 0) return false;
+    const text = el.textContent.trim().toLowerCase();
+    return MAPPED_RESPONSES_TITLES.some(t => text.includes(t));
+  });
 
   if (headerTitleEl) {
     targetContainer = headerTitleEl.parentElement;

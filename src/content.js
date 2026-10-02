@@ -82,8 +82,10 @@ class CodeMirrorResizer {
             return;
         }
 
+        let _cmDebounceTimer = null;
         this.observer = new MutationObserver(() => {
-            this.processExistingEditors();
+            clearTimeout(_cmDebounceTimer);
+            _cmDebounceTimer = setTimeout(() => this.processExistingEditors(), 150);
         });
 
         this.observer.observe(document.body, {
@@ -480,16 +482,64 @@ function openImportModal() {
     </div>
   `;
 
-  document.body.appendChild(overlay);
+  // FIX: Anexar ao documentElement (html) em vez de body para escapar de
+  // containers com aria-hidden="true" que bloqueiam o foco na plataforma.
+  document.documentElement.appendChild(overlay);
+
+  // FIX: Neutralizar aria-hidden nos ancestrais que bloqueiam o foco.
+  // A plataforma usa aria-hidden="true" em containers do ProseMirror/modal,
+  // o que impede qualquer elemento filho (inclusive nosso modal) de receber foco.
+  const hiddenAncestors = [];
+  let _el = document.body;
+  while (_el && _el !== document.documentElement) {
+    if (_el.getAttribute('aria-hidden') === 'true') {
+      hiddenAncestors.push(_el);
+      _el.setAttribute('aria-hidden', 'false');
+    }
+    _el = _el.parentElement;
+  }
 
   const closeBtn = overlay.querySelector('.mapping-ext-modal-close');
   const cancelBtn = overlay.querySelector('.modal-cancel-btn');
   const confirmBtn = overlay.querySelector('.modal-confirm-btn');
   const textarea = overlay.querySelector('.mapping-ext-textarea');
 
-  textarea.focus();
+  // Interceptar eventos na captura do window para isolar o modal
+  // de focus traps e dismiss handlers da plataforma.
+  const isInsideModal = (node) => node instanceof Node && overlay.contains(node);
+  const isolateEvent = (e) => {
+    if (isInsideModal(e.target) || isInsideModal(e.relatedTarget)) {
+      e.stopImmediatePropagation();
+    }
+  };
+  const handleKeydown = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeModal();
+      return;
+    }
+    isolateEvent(e);
+  };
+  const isolatedEvents = [
+    'focusin', 'focusout', 'pointerdown', 'mousedown', 'touchstart',
+    'keyup', 'keypress', 'wheel', 'touchmove', 'paste'
+  ];
 
-  const closeModal = () => overlay.remove();
+  isolatedEvents.forEach(type => window.addEventListener(type, isolateEvent, { capture: true }));
+  window.addEventListener('keydown', handleKeydown, { capture: true });
+
+  const closeModal = () => {
+    // FIX: Restaurar aria-hidden nos ancestrais ao fechar o modal.
+    hiddenAncestors.forEach(ancestor => ancestor.setAttribute('aria-hidden', 'true'));
+    isolatedEvents.forEach(type => window.removeEventListener(type, isolateEvent, { capture: true }));
+    window.removeEventListener('keydown', handleKeydown, { capture: true });
+    overlay.remove();
+  };
+
+  // FIX: Usar setTimeout para garantir que o DOM está pronto antes de focar,
+  // evitando conflito com animações/transições da plataforma.
+  setTimeout(() => textarea.focus(), 50);
 
   closeBtn.addEventListener('click', closeModal);
   cancelBtn.addEventListener('click', closeModal);
@@ -587,16 +637,21 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage)
   });
 }
 
+// FIX: Debounce no MutationObserver para evitar loop infinito.
+// Sem debounce, injectMappingToolbar() modifica o DOM → dispara o observer
+// → chama injectMappingToolbar() novamente → loop que trava a página.
+let _mappingDebounceTimer = null;
+const _debouncedInject = () => {
+  clearTimeout(_mappingDebounceTimer);
+  _mappingDebounceTimer = setTimeout(() => injectMappingToolbar(), 300);
+};
+
 if (document.body) {
-  const mappingObserver = new MutationObserver(() => {
-    injectMappingToolbar();
-  });
+  const mappingObserver = new MutationObserver(_debouncedInject);
   mappingObserver.observe(document.body, { childList: true, subtree: true });
 } else {
   document.addEventListener('DOMContentLoaded', () => {
-    const mappingObserver = new MutationObserver(() => {
-      injectMappingToolbar();
-    });
+    const mappingObserver = new MutationObserver(_debouncedInject);
     mappingObserver.observe(document.body, { childList: true, subtree: true });
   });
 }

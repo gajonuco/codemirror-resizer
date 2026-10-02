@@ -10,16 +10,115 @@ class PopupController {
         this.decreaseFont = document.getElementById('decreaseFont');
         this.increaseFont = document.getElementById('increaseFont');
         this.status = document.getElementById('status');
+        this.updateCard = document.getElementById('updateCard');
+        this.updateVersionBadge = document.getElementById('updateVersionBadge');
+        this.updateDesc = document.getElementById('updateDesc');
+        this.btnDownloadUpdate = document.getElementById('btnDownloadUpdate');
+        this.btnCheckUpdate = document.getElementById('btnCheckUpdate');
+        this.versionDisplay = document.getElementById('versionDisplay');
+
         this.currentFontSize = 14;
         this.minFontSize = 8;
         this.maxFontSize = 32;
-        
+
         this.init();
     }
 
     async init() {
+        this.displayManifestVersion();
+        await this.checkStoredUpdates();
         await this.loadCurrentState();
         this.attachEventListeners();
+    }
+
+    displayManifestVersion() {
+        const manifest = chrome.runtime.getManifest();
+        if (this.versionDisplay) {
+            this.versionDisplay.textContent = `v${manifest.version} - Feito com IA`;
+        }
+    }
+
+    async checkStoredUpdates() {
+        chrome.storage.local.get(['updateAvailable', 'latestVersion', 'releaseNotes', 'updateDismissed'], (data) => {
+            if (data.updateAvailable && !data.updateDismissed) {
+                this.showUpdateCard(data.latestVersion, data.releaseNotes);
+            }
+        });
+    }
+
+    showUpdateCard(version, notes) {
+        if (!this.updateCard) return;
+        this.updateVersionBadge.textContent = `v${version}`;
+        if (notes) {
+            this.updateDesc.textContent = notes.length > 120 ? notes.substring(0, 120) + '...' : notes;
+        }
+        this.updateCard.classList.add('visible');
+    }
+
+    attachEventListeners() {
+        if (this.toggleEnabled) {
+            this.toggleEnabled.addEventListener('change', async (e) => {
+                const enabled = e.target.checked;
+                await this.sendMessage('toggleEnabled', { enabled });
+                this.updateStatus(
+                    enabled ? 'Extensão Ativa' : 'Extensão Desativada',
+                    enabled ? 'active' : 'inactive'
+                );
+            });
+        }
+
+        if (this.decreaseFont) {
+            this.decreaseFont.addEventListener('click', async () => {
+                if (this.currentFontSize > this.minFontSize) {
+                    this.currentFontSize--;
+                    this.updateFontSizeDisplay();
+                    await this.sendMessage('updateFontSize', { fontSize: this.currentFontSize });
+                }
+            });
+        }
+
+        if (this.increaseFont) {
+            this.increaseFont.addEventListener('click', async () => {
+                if (this.currentFontSize < this.maxFontSize) {
+                    this.currentFontSize++;
+                    this.updateFontSizeDisplay();
+                    await this.sendMessage('updateFontSize', { fontSize: this.currentFontSize });
+                }
+            });
+        }
+
+        if (this.btnCheckUpdate) {
+            this.btnCheckUpdate.addEventListener('click', () => {
+                this.btnCheckUpdate.textContent = 'Verificando...';
+                chrome.runtime.sendMessage({ action: 'checkUpdate' }, (res) => {
+                    this.btnCheckUpdate.textContent = 'Verificar atualizações';
+                    if (res && res.hasUpdate) {
+                        this.showUpdateCard(res.latest, res.releaseNotes);
+                    } else {
+                        alert('Você já está com a versão mais recente instalada!');
+                    }
+                });
+            });
+        }
+
+        if (this.btnDownloadUpdate) {
+            this.btnDownloadUpdate.addEventListener('click', () => {
+                this.btnDownloadUpdate.disabled = true;
+                this.btnDownloadUpdate.textContent = 'Baixando...';
+                chrome.runtime.sendMessage({ action: 'downloadUpdate' }, (res) => {
+                    if (res && res.success) {
+                        this.btnDownloadUpdate.textContent = 'Download Concluído! (.zip)';
+                        setTimeout(() => {
+                            if (this.updateCard) this.updateCard.classList.remove('visible');
+                        }, 2500);
+                    } else {
+                        alert('Erro ao baixar: ' + (res?.message || 'Falha desconhecida'));
+                        this.btnDownloadUpdate.disabled = false;
+                        this.btnDownloadUpdate.textContent = 'Baixar Atualização (.zip)';
+                    }
+                });
+            });
+        }
     }
 
     async loadCurrentState() {
@@ -64,7 +163,7 @@ class PopupController {
     async loadFromStorage() {
         try {
             const settings = await chrome.storage.sync.get(['enabled', 'fontSize']);
-            this.toggleEnabled.checked = settings.enabled !== false;
+            if (this.toggleEnabled) this.toggleEnabled.checked = settings.enabled !== false;
             this.currentFontSize = settings.fontSize || 14;
             this.updateFontSizeDisplay();
         } catch (error) {
@@ -73,36 +172,9 @@ class PopupController {
     }
 
     updateFontSizeDisplay() {
-        this.fontSizeValue.textContent = this.currentFontSize;
-        this.decreaseFont.disabled = this.currentFontSize <= this.minFontSize;
-        this.increaseFont.disabled = this.currentFontSize >= this.maxFontSize;
-    }
-
-    attachEventListeners() {
-        this.toggleEnabled.addEventListener('change', async (e) => {
-            const enabled = e.target.checked;
-            await this.sendMessage('toggleEnabled', { enabled });
-            this.updateStatus(
-                enabled ? 'Extensão Ativa' : 'Extensão Desativada',
-                enabled ? 'active' : 'inactive'
-            );
-        });
-
-        this.decreaseFont.addEventListener('click', async () => {
-            if (this.currentFontSize > this.minFontSize) {
-                this.currentFontSize--;
-                this.updateFontSizeDisplay();
-                await this.sendMessage('updateFontSize', { fontSize: this.currentFontSize });
-            }
-        });
-
-        this.increaseFont.addEventListener('click', async () => {
-            if (this.currentFontSize < this.maxFontSize) {
-                this.currentFontSize++;
-                this.updateFontSizeDisplay();
-                await this.sendMessage('updateFontSize', { fontSize: this.currentFontSize });
-            }
-        });
+        if (this.fontSizeValue) this.fontSizeValue.textContent = this.currentFontSize;
+        if (this.decreaseFont) this.decreaseFont.disabled = this.currentFontSize <= this.minFontSize;
+        if (this.increaseFont) this.increaseFont.disabled = this.currentFontSize >= this.maxFontSize;
     }
 
     async sendMessage(action, data) {
@@ -147,8 +219,10 @@ class PopupController {
     }
 
     updateStatus(message, className) {
-        this.status.textContent = message;
-        this.status.className = `status ${className}`;
+        if (this.status) {
+            this.status.textContent = message;
+            this.status.className = `status ${className}`;
+        }
     }
 }
 

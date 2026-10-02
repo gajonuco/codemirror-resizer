@@ -72,6 +72,8 @@
   background-color: rgba(15, 23, 42, 0.6);
   backdrop-filter: blur(4px);
   z-index: 999999;
+  /* Dialogs modais da plataforma aplicam pointer-events: none no body */
+  pointer-events: auto;
   display: flex;
   align-items: center;
   justify-content: center;

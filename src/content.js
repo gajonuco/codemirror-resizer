@@ -149,11 +149,7 @@ class CodeMirrorResizer {
             const newHeight = Math.max(50, startHeight + deltaY);
             
             cm.style.height = `${newHeight}px`;
-            
-            if (cm.CodeMirror) {
-                cm.CodeMirror.setSize(null, newHeight);
-                cm.CodeMirror.refresh();
-            }
+            cm.dispatchEvent(new CustomEvent('cmr:resize', { detail: newHeight }));
         };
         
         const handleMouseUp = () => {
